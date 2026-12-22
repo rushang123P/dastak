@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>दस्तक (Dastak) — Freshers' &amp; Farewell Party 2K27</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Hindi + Clean Sans-Serif -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Rozha+One&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+      color: #ffffff;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(124, 58, 237, 0.35) 0%, transparent 45%),
+        radial-gradient(circle at 82% 88%, rgba(219, 39, 119, 0.32) 0%, transparent 45%),
+        radial-gradient(circle at 50% 45%, #1c103b 0%, #0d0920 55%, #070412 100%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    .font-hindi-title {
+      font-family: 'Rozha One', 'Noto Sans Devanagari', serif;
+    }
+
+    .font-hindi {
+      font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    }
+
+    /* Canvases for Bokeh & Confetti */
+    #bokehCanvas,
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #bokehCanvas {
+      z-index: 0;
+    }
+
+    #confettiCanvas {
+      z-index: 50;
+    }
+
+    /* Centered Glassmorphism Card */
+    .glass-card {
+      background: linear-gradient(155deg, rgba(30, 22, 58, 0.72) 0%, rgba(15, 11, 32, 0.82) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(196, 181, 253, 0.22);
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.65),
+        0 0 40px rgba(124, 58, 237, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Dark Rounded Text Input */
+    .dark-input {
+      background: rgba(12, 10, 26, 0.85);
+      border: 1.5px solid rgba(139, 92, 246, 0.45);
+      color: #ffffff;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .dark-input::placeholder {
+      color: rgba(203, 213, 225, 0.45);
+    }
+
+    .dark-input:focus {
+      outline: none;
+      border-color: #c084fc;
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.28), 0 0 18px rgba(219, 39, 119, 0.25);
+    }
+
+    /* Vibrant Gradient Buttons */
+    .btn-purple-magenta {
+      background: linear-gradient(90deg, #7c3aed 0%, #db2777 100%);
+      box-shadow: 0 10px 26px rgba(168, 85, 247, 0.35);
+    }
+
+    .btn-cyan-indigo {
+      background: linear-gradient(90deg, #06b6d4 0%, #4f46e5 100%);
+      box-shadow: 0 10px 26px rgba(6, 182, 212, 0.3);
+    }
+
+    .btn-pink-orange {
+      background: linear-gradient(90deg, #ec4899 0%, #f59e0b 100%);
+      box-shadow: 0 10px 26px rgba(236, 72, 153, 0.32);
+    }
+
+    .btn-teal-emerald {
+      background: linear-gradient(90deg, #10b981 0%, #0d9488 100%);
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.3);
+    }
+
+    .grad-btn {
+      color: #ffffff;
+      font-weight: 700;
+      transition: transform 0.18s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .grad-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .grad-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    /* Role Selection Cards */
+    .role-card {
+      background: rgba(15, 11, 32, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      transition: all 0.25s ease;
+    }
+
+    .role-card.selected {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(219, 39, 119, 0.26));
+      border-color: #e879f9;
+      box-shadow: 0 0 24px rgba(192, 132, 252, 0.35);
+    }
+
+    /* Glowing Quiz Progress Bar */
+    .progress-track {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      overflow: hidden;
+      height: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #06b6d4 0%, #c084fc 50%, #fbbf24 100%);
+      box-shadow: 0 0 14px rgba(192, 132, 252, 0.75);
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Metallic Glowing Title "दस्तक" */
+    .dastak-title {
+      background: linear-gradient(
+        110deg,
+        #00f0ff 0%,
+        #e0f7ff 22%,
+        #ffd166 48%,
+        #ffffff 66%,
+        #ff2ea6 88%,
+        #00f0ff 100%
+      );
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 16px rgba(0, 240, 255, 0.4))
+              drop-shadow(0 0 28px rgba(255, 46, 166, 0.32));
+      animation: shimmerText 6s linear infinite;
+      line-height: 1.18;
+    }
+
+    @keyframes shimmerText {
+      0% { background-position: 0% center; }
+      100% { background-position: 220% center; }
+    }
+
+    /* Poster Spotlight Beams inside Final Invite */
+    .poster-card {
+      background:
+        radial-gradient(circle at 18% 0%, rgba(0, 240, 255, 0.32) 0%, transparent 45%),
+        radial-gradient(circle at 82% 0%, rgba(255, 46, 166, 0.32) 0%, transparent 45%),
+        radial-gradient(circle at 50% 35%, rgba(255, 209, 102, 0.14) 0%, transparent 55%),
+        linear-gradient(180deg, #0b1029 0%, #111536 52%, #0a0618 100%);
+      border: 1.5px solid rgba(196, 181, 253, 0.32);
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.75),
+        0 0 42px rgba(124, 58, 237, 0.28);
+    }
+
+    /* Smooth Step Fade/Slide Animation */
+    .step-enter {
+      animation: stepIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes stepIn {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @media print {
+      body {
+        background: #070412 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print,
+      #bokehCanvas,
+      #confettiCanvas {
+        display: none !important;
+      }
+      .poster-card {
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <!-- Background Bokeh Canvas -->
+  <canvas id="bokehCanvas" aria-hidden="true"></canvas>
+  <!-- Confetti Burst Canvas -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- Main Centered Layout -->
+  <main class="relative z-10 min-h-screen w-full flex flex-col items-center justify-center px-4 py-8">
+    <div id="appContainer" class="w-full max-w-md">
+
+      <!-- ===================================================== -->
+      <!-- MAIN GLASS CARD (Steps 1 to 9)                        -->
+      <!-- ===================================================== -->
+      <div id="stepCard" class="glass-card rounded-3xl p-6 sm:p-8 step-enter">
+        <!-- Progress Bar (visible only on Quiz Steps 4–8) -->
+        <div id="progressWrap" class="hidden mb-6">
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Step 1: Role Selection -->
+        <div id="stepRole" class="space-y-6 text-center">
+          <div>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              Who are you?
+            </h1>
+            <p class="text-slate-200/90 text-sm sm:text-base mt-2">
+              Welcome to <span class="dastak-title font-hindi-title font-normal text-lg">दस्तक</span> — Freshers’ &amp; Farewell
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <button
+              type="button"
+              id="btnRoleJunior"
+              data-role="Junior"
+              class="role-card w-full py-4 px-5 rounded-2xl text-left flex items-center justify-between"
+            >
+              <div>
+                <p class="text-base font-bold text-white">Junior (Fresher)</p>
+                <p class="text-xs text-slate-300/80 mt-0.5">Ready for the grand welcome</p>
+              </div>
+              <span class="text-2xl">✨</span>
+            </button>
+
+            <button
+              type="button"
+              id="btnRoleSenior"
+              data-role="Senior"
+              class="role-card w-full py-4 px-5 rounded-2xl text-left flex items-center justify-between"
+            >
+              <div>
+                <p class="text-base font-bold text-white">Senior (Farewell)</p>
+                <p class="text-xs text-slate-300/80 mt-0.5">One last unforgettable night</p>
+              </div>
+              <span class="text-2xl">🎓</span>
+            </button>
+          </div>
+
+          <p id="roleError" class="hidden text-xs text-rose-400 font-medium">
+            Please select Junior or Senior to continue.
+          </p>
+
+          <button
+            type="button"
+            id="btnRoleNext"
+            class="grad-btn btn-purple-magenta w-full py-3.5 rounded-2xl text-base"
+          >
+            Next →
+          </button>
+        </div>
+
+        <!-- Step 2: Name Input -->
+        <div id="stepName" class="hidden space-y-6 text-center">
+          <h2 id="nameHeading" class="text-2xl sm:text-3xl font-extrabold leading-snug">
+            What’s your good name, Junior?
+          </h2>
+
+          <div class="space-y-2 text-left">
+            <input
+              id="nameInput"
+              type="text"
+              maxlength="40"
+              placeholder="Enter your name"
+              class="dark-input w-full px-4 py-3.5 rounded-2xl text-base"
+              autocomplete="name"
+            />
+            <p id="nameError" class="hidden text-xs text-rose-400 font-medium pl-1">
+              Please enter your name to continue.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            id="btnNameNext"
+            class="grad-btn btn-purple-magenta w-full py-3.5 rounded-2xl text-base"
+          >
+            Next →
+          </button>
+        </div>
+
+        <!-- Step 3: Roll Number / ID -->
+        <div id="stepRoll" class="hidden space-y-6 text-center">
+          <h2 class="text-2xl sm:text-3xl font-extrabold leading-snug">
+            Show your ID (roll number)
+          </h2>
+
+          <div class="space-y-2 text-left">
+            <input
+              id="rollInput"
+              type="text"
+              maxlength="24"
+              placeholder="e.g., 24CAET042"
+              class="dark-input w-full px-4 py-3.5 rounded-2xl text-base"
+            />
+            <p id="rollError" class="hidden text-xs text-rose-400 font-medium pl-1">
+              Please enter your roll number / ID.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            id="btnRollNext"
+            class="grad-btn btn-purple-magenta w-full py-3.5 rounded-2xl text-base"
+          >
+            Next →
+          </button>
+        </div>
+
+        <!-- Steps 4–8: Fun Quiz Questions -->
+        <div id="stepQuiz" class="hidden space-y-6 text-center">
+          <h2 id="quizQuestion" class="text-2xl sm:text-3xl font-extrabold leading-snug">
+            Question
+          </h2>
+
+          <div id="quizOptions" class="space-y-3"></div>
+        </div>
+
+        <!-- Step 9: Unlock Screen -->
+        <div id="stepUnlock" class="hidden space-y-5 text-center py-4">
+          <h2 class="text-4xl font-extrabold tracking-wide text-white">
+            YOU’RE IN!
+          </h2>
+          <p class="text-base text-slate-200/90 font-medium">
+            Certified college legend
+          </p>
+          <div class="pt-2">
+            <button
+              type="button"
+              id="btnOpenDoor"
+              class="grad-btn btn-purple-magenta w-full py-4 rounded-2xl text-base tracking-wide"
+            >
+              Open the secret door
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- STEP 10: FINAL PERSONALIZED INVITATION REVEAL         -->
+      <!-- ===================================================== -->
+      <div id="stepInvite" class="hidden space-y-4 step-enter">
+        <h2 id="inviteHeadline" class="text-center text-xl sm:text-2xl font-bold text-white px-2">
+          Dear Guest, you are invited
+        </h2>
+
+        <!-- Uploaded Invitation Poster Frame -->
+        <div class="poster-card rounded-3xl p-2.5 sm:p-3 text-center relative overflow-hidden">
+          <!-- Top Glowing Accent Line -->
+          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-cyan-400 via-amber-300 to-pink-500"></div>
+
+          <!-- Poster Image -->
+          <div class="relative rounded-2xl overflow-hidden bg-slate-950/70">
+            <img
+              id="invitePosterImg"
+              src="1000095457_3.png"
+              alt="दस्तक (Dastak) Freshers' &amp; Farewell Party Invitation"
+              class="w-full max-w-sm mx-auto h-auto object-contain rounded-2xl block"
+              onerror="this.style.display='none'; document.getElementById('posterFallback').classList.remove('hidden');"
+            />
+            <!-- Fallback if image file is moved or missing -->
+            <div
+              id="posterFallback"
+              class="hidden py-10 px-5 text-center space-y-2 border border-dashed border-purple-400/40 rounded-2xl bg-slate-900/80"
+            >
+              <p class="dastak-title font-hindi-title text-5xl">दस्तक</p>
+              <p class="text-sm font-semibold text-white">Freshers’ &amp; Farewell Party</p>
+              <p class="text-xs text-slate-300">Friday, February 12, 2027 • 4:00 PM – 10:00 PM</p>
+              <p class="text-xs text-cyan-200">CAET &amp; PAE Campus, Dediapada</p>
+              <p class="text-[11px] text-amber-300/90 pt-2">
+                Tip: Place <code class="bg-white/10 px-1.5 py-0.5 rounded">1000095457_3.png</code> in the same folder as this HTML file.
+              </p>
+            </div>
+          </div>
+
+          <!-- Personal Pass Strip -->
+          <div class="mt-3 bg-white/5 border border-purple-300/25 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm backdrop-blur-md">
+            <span class="inline-flex items-center gap-1 font-bold text-amber-200">
+              <span>🏆</span> Legend
+            </span>
+            <div class="flex items-center gap-2 text-slate-100">
+              <span><strong id="badgeRole" class="text-cyan-300">Junior</strong></span>
+              <span class="text-slate-500">•</span>
+              <span>ID: <strong id="badgeRoll" class="text-amber-300">—</strong></span>
+            </div>
+          </div>
+
+          <!-- Event Details Footer -->
+          <div class="mt-2.5 bg-white/5 border border-white/15 rounded-2xl px-4 py-3 text-center space-y-0.5">
+            <p class="text-xs sm:text-sm font-bold text-white">
+              Friday, February 12, 2027 • 4:00 PM – 10:00 PM
+            </p>
+            <p class="text-xs font-medium text-cyan-200">
+              CAET &amp; PAE Campus, Dediapada
+            </p>
+          </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="no-print grid grid-cols-2 gap-3 pt-1">
+          <button
+            type="button"
+            id="btnPrint"
+            class="grad-btn btn-purple-magenta py-3.5 px-4 rounded-2xl text-sm"
+          >
+            Save / Print Invite
+          </button>
+          <button
+            type="button"
+            id="btnShareWA"
+            class="grad-btn btn-teal-emerald py-3.5 px-4 rounded-2xl text-sm"
+          >
+            Share on WhatsApp
+          </button>
+        </div>
+        <button
+          type="button"
+          id="btnRestart"
+          class="no-print w-full py-2.5 px-4 rounded-2xl text-xs font-semibold text-slate-300 border border-white/15 bg-white/5 hover:bg-white/10 transition"
+        >
+          Replay
+        </button>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- User State ----------
+      const state = {
+        role: '',
+        name: '',
+        roll: '',
+        quizIndex: 0,
+        answers: []
+      };
+
+      // ---------- Exact 5 Quiz Questions ----------
+      const quizQuestions = [
+        {
+          progress: 20,
+          question: 'Your 8 AM lecture plan?',
+          options: [
+            { label: 'Front bench, full notes', style: 'btn-purple-magenta' },
+            { label: 'Proxy zindabad', style: 'btn-cyan-indigo' },
+            { label: 'Sleeping peacefully', style: 'btn-pink-orange' }
+          ]
+        },
+        {
+          progress: 40,
+          question: 'Night before the exam?',
+          options: [
+            { label: 'Revision done', style: 'btn-purple-magenta' },
+            { label: 'One-shot video', style: 'btn-cyan-indigo' },
+            { label: 'God, please help', style: 'btn-pink-orange' }
+          ]
+        },
+        {
+          progress: 60,
+          question: 'Where are you found after class?',
+          options: [
+            { label: 'Canteen', style: 'btn-purple-magenta' },
+            { label: 'Hostel bed', style: 'btn-cyan-indigo' },
+            { label: 'Ground', style: 'btn-pink-orange' },
+            { label: 'Library (really?)', style: 'btn-teal-emerald' },
+            { label: 'Sutta break', style: 'btn-purple-magenta' }
+          ]
+        },
+        {
+          progress: 80,
+          question: 'Your group project role?',
+          options: [
+            { label: 'I do everything', style: 'btn-purple-magenta' },
+            { label: 'I make the PPT', style: 'btn-cyan-indigo' },
+            { label: 'I just give moral support', style: 'btn-pink-orange' }
+          ]
+        },
+        {
+          progress: 100,
+          question: 'At Dastak you will...',
+          options: [
+            { label: 'Dance till the end', style: 'btn-purple-magenta' },
+            { label: 'Click 500 photos', style: 'btn-cyan-indigo' },
+            { label: 'Come for the food', style: 'btn-pink-orange' }
+          ]
+        }
+      ];
+
+      // ---------- DOM Refs ----------
+      const stepCard = document.getElementById('stepCard');
+      const progressWrap = document.getElementById('progressWrap');
+      const progressFill = document.getElementById('progressFill');
+
+      const stepRole = document.getElementById('stepRole');
+      const stepName = document.getElementById('stepName');
+      const stepRoll = document.getElementById('stepRoll');
+      const stepQuiz = document.getElementById('stepQuiz');
+      const stepUnlock = document.getElementById('stepUnlock');
+      const stepInvite = document.getElementById('stepInvite');
+
+      const btnRoleJunior = document.getElementById('btnRoleJunior');
+      const btnRoleSenior = document.getElementById('btnRoleSenior');
+      const roleError = document.getElementById('roleError');
+      const btnRoleNext = document.getElementById('btnRoleNext');
+
+      const nameHeading = document.getElementById('nameHeading');
+      const nameInput = document.getElementById('nameInput');
+      const nameError = document.getElementById('nameError');
+      const btnNameNext = document.getElementById('btnNameNext');
+
+      const rollInput = document.getElementById('rollInput');
+      const rollError = document.getElementById('rollError');
+      const btnRollNext = document.getElementById('btnRollNext');
+
+      const quizQuestion = document.getElementById('quizQuestion');
+      const quizOptions = document.getElementById('quizOptions');
+
+      const btnOpenDoor = document.getElementById('btnOpenDoor');
+      const inviteHeadline = document.getElementById('inviteHeadline');
+      const badgeRole = document.getElementById('badgeRole');
+      const badgeRoll = document.getElementById('badgeRoll');
+      const btnPrint = document.getElementById('btnPrint');
+      const btnShareWA = document.getElementById('btnShareWA');
+      const btnRestart = document.getElementById('btnRestart');
+
+      // ---------- Transition Helper ----------
+      function animateCard(el) {
+        el.classList.remove('step-enter');
+        void el.offsetWidth;
+        el.classList.add('step-enter');
+      }
+
+      function hideAllInnerSteps() {
+        stepRole.classList.add('hidden');
+        stepName.classList.add('hidden');
+        stepRoll.classList.add('hidden');
+        stepQuiz.classList.add('hidden');
+        stepUnlock.classList.add('hidden');
+        progressWrap.classList.add('hidden');
+      }
+
+      function showStep(el, showProgress) {
+        stepInvite.classList.add('hidden');
+        stepCard.classList.remove('hidden');
+        hideAllInnerSteps();
+        if (showProgress) progressWrap.classList.remove('hidden');
+        el.classList.remove('hidden');
+        animateCard(stepCard);
+      }
+
+      // ---------- Step 1: Role Selection ----------
+      function selectRole(role) {
+        state.role = role;
+        roleError.classList.add('hidden');
+        btnRoleJunior.classList.toggle('selected', role === 'Junior');
+        btnRoleSenior.classList.toggle('selected', role === 'Senior');
+      }
+
+      btnRoleJunior.addEventListener('click', () => selectRole('Junior'));
+      btnRoleSenior.addEventListener('click', () => selectRole('Senior'));
+
+      btnRoleNext.addEventListener('click', () => {
+        if (!state.role) {
+          roleError.classList.remove('hidden');
+          return;
+        }
+        nameHeading.textContent = `What’s your good name, ${state.role}?`;
+        showStep(stepName, false);
+        setTimeout(() => nameInput.focus(), 120);
+      });
+
+      // ---------- Step 2: Name Input ----------
+      nameInput.addEventListener('input', () => {
+        if (nameInput.value.trim()) nameError.classList.add('hidden');
+      });
+
+      function submitName() {
+        const val = nameInput.value.trim();
+        if (!val) {
+          nameError.classList.remove('hidden');
+          nameInput.focus();
+          return;
+        }
+        state.name = val;
+        showStep(stepRoll, false);
+        setTimeout(() => rollInput.focus(), 120);
+      }
+
+      btnNameNext.addEventListener('click', submitName);
+      nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitName();
+      });
+
+      // ---------- Step 3: Roll Number / ID ----------
+      rollInput.addEventListener('input', () => {
+        if (rollInput.value.trim()) rollError.classList.add('hidden');
+      });
+
+      function submitRoll() {
+        const val = rollInput.value.trim();
+        if (!val) {
+          rollError.classList.remove('hidden');
+          rollInput.focus();
+          return;
+        }
+        state.roll = val;
+        state.quizIndex = 0;
+        state.answers = [];
+        renderQuizStep();
+      }
+
+      btnRollNext.addEventListener('click', submitRoll);
+      rollInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitRoll();
+      });
+
+      // ---------- Steps 4–8: Fun Quiz ----------
+      function renderQuizStep() {
+        const q = quizQuestions[state.quizIndex];
+        quizQuestion.textContent = q.question;
+        quizOptions.innerHTML = '';
+
+        q.options.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `grad-btn ${opt.style} w-full py-3.5 px-4 rounded-2xl text-base`;
+          btn.textContent = opt.label;
+          btn.addEventListener('click', () => {
+            state.answers.push(opt.label);
+            if (state.quizIndex < quizQuestions.length - 1) {
+              state.quizIndex++;
+              renderQuizStep();
+            } else {
+              showStep(stepUnlock, false);
+            }
+          });
+          quizOptions.appendChild(btn);
+        });
+
+        showStep(stepQuiz, true);
+        // Smooth progress fill animation
+        requestAnimationFrame(() => {
+          progressFill.style.width = `${q.progress}%`;
+        });
+      }
+
+      // ---------- Step 9 -> Step 10: Reveal Invite ----------
+      btnOpenDoor.addEventListener('click', () => {
+        inviteHeadline.textContent = `Dear ${state.name}, you are invited`;
+        badgeRole.textContent = state.role;
+        badgeRoll.textContent = state.roll;
+
+        stepCard.classList.add('hidden');
+        stepInvite.classList.remove('hidden');
+        animateCard(stepInvite);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        launchConfetti();
+      });
+
+      // ---------- Final Actions ----------
+      btnPrint.addEventListener('click', () => {
+        window.print();
+      });
+
+      btnShareWA.addEventListener('click', () => {
+        const msg = `🎉 *दस्तक (Dastak)* — Freshers' & Farewell Party!\n\nDear ${state.name} (${state.role} | ID: ${state.roll}), you are officially invited as a *Certified College Legend*!\n\n📅 Friday, February 12, 2027\n⏰ 4:00 PM – 10:00 PM\n📍 CAET & PAE Campus, Dediapada`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      });
+
+      btnRestart.addEventListener('click', () => {
+        state.role = '';
+        state.name = '';
+        state.roll = '';
+        state.quizIndex = 0;
+        state.answers = [];
+        nameInput.value = '';
+        rollInput.value = '';
+        btnRoleJunior.classList.remove('selected');
+        btnRoleSenior.classList.remove('selected');
+        roleError.classList.add('hidden');
+        nameError.classList.add('hidden');
+        rollError.classList.add('hidden');
+        progressFill.style.width = '0%';
+        showStep(stepRole, false);
+      });
+
+      // ---------- Floating Golden / Amber Bokeh Background ----------
+      const bokehCanvas = document.getElementById('bokehCanvas');
+      const bCtx = bokehCanvas.getContext('2d');
+      const confettiCanvas = document.getElementById('confettiCanvas');
+      const cCtx = confettiCanvas.getContext('2d');
+      let bokehDots = [];
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        bokehCanvas.width = window.innerWidth * dpr;
+        bokehCanvas.height = window.innerHeight * dpr;
+        bCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        confettiCanvas.width = window.innerWidth * dpr;
+        confettiCanvas.height = window.innerHeight * dpr;
+        cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function initBokeh() {
+        const count = Math.min(32, Math.floor(window.innerWidth / 28) + 12);
+        const colors = [
+          'rgba(251, 191, 36,',
+          'rgba(245, 158, 11,',
+          'rgba(253, 224, 71,',
+          'rgba(192, 132, 252,'
+        ];
+        bokehDots = Array.from({ length: count }, () => ({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          r: Math.random() * 5 + 2,
+          vx: (Math.random() - 0.5) * 0.28,
+          vy: -(Math.random() * 0.35 + 0.12),
+          alpha: Math.random() * 0.45 + 0.15,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        }));
+      }
+
+      function animateBokeh() {
+        bCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        for (const p of bokehDots) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -20) {
+            p.y = window.innerHeight + 20;
+            p.x = Math.random() * window.innerWidth;
+          }
+          if (p.x < -20) p.x = window.innerWidth + 20;
+          if (p.x > window.innerWidth + 20) p.x = -20;
+
+          const grad = bCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.2);
+          grad.addColorStop(0, `${p.color} ${p.alpha})`);
+          grad.addColorStop(1, `${p.color} 0)`);
+          bCtx.fillStyle = grad;
+          bCtx.beginPath();
+          bCtx.arc(p.x, p.y, p.r * 2.2, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+        requestAnimationFrame(animateBokeh);
+      }
+
+      // ---------- Celebratory Confetti Burst ----------
+      let confettiAnimId = null;
+      function launchConfetti() {
+        const colors = ['#7c3aed', '#db2777', '#06b6d4', '#fbbf24', '#10b981', '#ffffff'];
+        const pieces = Array.from({ length: 95 }, () => ({
+          x: window.innerWidth * 0.5 + (Math.random() - 0.5) * 140,
+          y: window.innerHeight * 0.25,
+          w: Math.random() * 8 + 4,
+          h: Math.random() * 5 + 3,
+          vx: (Math.random() - 0.5) * 12,
+          vy: -(Math.random() * 9 + 4),
+          g: 0.24,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1
+        }));
+
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+        function step() {
+          cCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          let alive = 0;
+          for (const p of pieces) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += p.g;
+            p.vx *= 0.985;
+            p.rot += p.vRot;
+            p.life -= 0.011;
+            if (p.life > 0 && p.y < window.innerHeight + 30) {
+              alive++;
+              cCtx.save();
+              cCtx.translate(p.x, p.y);
+              cCtx.rotate(p.rot);
+              cCtx.globalAlpha = Math.max(0, p.life);
+              cCtx.fillStyle = p.color;
+              cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+              cCtx.restore();
+            }
+          }
+          if (alive > 0) {
+            confettiAnimId = requestAnimationFrame(step);
+          } else {
+            cCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          }
+        }
+        confettiAnimId = requestAnimationFrame(step);
+      }
+
+      window.addEventListener('resize', () => {
+        resizeCanvases();
+        initBokeh();
+      });
+
+      window.addEventListener('load', () => {
+        resizeCanvases();
+        initBokeh();
+        animateBokeh();
+      });
+    })();
+  </script>
+</body>
+</html>
