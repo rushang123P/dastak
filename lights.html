@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DASTAK — Crowd Light</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #000;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: background-color 0.04s linear;
+    }
+    .panel {
+      width: 92%;
+      max-width: 340px;
+      padding: 24px 20px;
+      border-radius: 16px;
+      background: rgba(15, 15, 15, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      z-index: 2;
+    }
+    h1 { font-size: 1.5rem; letter-spacing: 3px; margin-bottom: 6px; }
+    p { font-size: 0.85rem; color: #bbb; margin-bottom: 16px; line-height: 1.4; }
+    .row-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+    label { font-size: 0.78rem; color: #aaa; display: block; margin-bottom: 4px; }
+    select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #444;
+      background: #111;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #fff;
+      color: #000;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: #aaa;
+      min-height: 18px;
+    }
+    .badge {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      font-size: 0.72rem;
+      color: #777;
+      display: none;
+      z-index: 2;
+    }
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      font-size: 0.72rem;
+      color: #666;
+      display: none;
+      z-index: 2;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel" id="ui">
+    <h1>DASTAK</h1>
+    <p>Pick your Row &amp; Chair. Turn screen brightness to <strong>MAX</strong> and hold your phone up!</p>
+
+    <div class="row-grid">
+      <div>
+        <label for="rowSel">Row (1–10)</label>
+        <select id="rowSel"></select>
+      </div>
+      <div>
+        <label for="seatSel">Chair (1–20)</label>
+        <select id="seatSel"></select>
+      </div>
+    </div>
+
+    <button id="joinBtn">JOIN CROWD LIGHT</button>
+    <div class="status" id="status">Ready to connect</div>
+  </div>
+
+  <div class="badge" id="badge"></div>
+  <div class="hint" id="hint">Tap screen to change seat</div>
+
+  <script>
+    const ROWS = 10;
+    const COLS = 20;
+    const CMD_TOPIC = 'dastak/caet-dediapada-2027/lights';
+    const CHECKIN_TOPIC = 'dastak/caet-dediapada-2027/checkin';
+
+    const rowSel = document.getElementById('rowSel');
+    const seatSel = document.getElementById('seatSel');
+    const joinBtn = document.getElementById('joinBtn');
+    const ui = document.getElementById('ui');
+    const statusEl = document.getElementById('status');
+    const badge = document.getElementById('badge');
+    const hint = document.getElementById('hint');
+
+    for (let r = 1; r <= ROWS; r++) {
+      const opt = document.createElement('option');
+      opt.value = r;
+      opt.textContent = 'Row ' + r;
+      rowSel.appendChild(opt);
+    }
+    for (let c = 1; c <= COLS; c++) {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = 'Chair ' + c;
+      seatSel.appendChild(opt);
+    }
+
+    // Auto-select row from QR code URL: lights.html?row=3
+    const params = new URLSearchParams(window.location.search);
+    const urlRow = Number(params.get('row'));
+    if (urlRow >= 1 && urlRow <= ROWS) rowSel.value = urlRow;
+
+    let myRow = Number(rowSel.value);
+    let mySeat = Number(seatSel.value);
+    let prevRow = myRow;
+    let prevSeat = mySeat;
+    let torchTrack = null;
+    let torchSupported = false;
+    let lastTorchState = null;
+    let currentMode = 'off';
+    let currentThreshold = 135;
+    let activeSeats = new Set();
+    let audioReady = false;
+    let analyser = null;
+    let audioData = null;
+    let lastBeatTime = 0;
+    let heartbeatTimer = null;
+    let beatLoopStarted = false;
+
+    function seatKey(r, c) {
+      return `${r}-${c}`;
+    }
+
+    async function setTorch(on) {
+      if (!torchSupported || !torchTrack || lastTorchState === on) return;
+      lastTorchState = on;
+      try {
+        await torchTrack.applyConstraints({ advanced: [{ torch: on }] });
+      } catch (err) {}
+    }
+
+    function applyLight(on) {
+      document.body.style.backgroundColor = on ? '#ffffff' : '#000000';
+      setTorch(on);
+    }
+
+    async function setupTorch() {
+      if (torchTrack) return;
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } }
+        });
+        const track = camStream.getVideoTracks()[0];
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) {
+          torchTrack = track;
+          torchSupported = true;
+          statusEl.textContent = 'Rear flashlight + screen ready';
+        } else {
+          track.stop();
+          statusEl.textContent = 'White screen ready';
+        }
+      } catch (err) {
+        statusEl.textContent = 'White screen ready';
+      }
+    }
+
+    async function setupMic() {
+      if (audioReady) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = ctx.createMediaStreamSource(stream);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        audioData = new Uint8Array(analyser.frequencyBinCount);
+        audioReady = true;
+      } catch (err) {
+        audioReady = false;
+      }
+    }
+
+    function beatLoop() {
+      requestAnimationFrame(beatLoop);
+      if (currentMode !== 'beat') return;
+
+      if (!audioReady || !analyser) {
+        applyLight(true);
+        return;
+      }
+
+      analyser.getByteFrequencyData(audioData);
+      let bassSum = 0;
+      for (let i = 0; i < 8; i++) bassSum += audioData[i];
+      const bassLevel = bassSum / 8;
+
+      const now = performance.now();
+      if (bassLevel > currentThreshold && now - lastBeatTime > 80) {
+        lastBeatTime = now;
+        applyLight(true);
+      } else if (bassLevel <= currentThreshold) {
+        applyLight(false);
+      }
+    }
+
+    function handleCommand(cmd) {
+      if (typeof cmd.threshold === 'number') currentThreshold = cmd.threshold;
+
+      if (cmd.mode === 'off') {
+        currentMode = 'off';
+        applyLight(false);
+      } else if (cmd.mode === 'on') {
+        currentMode = 'on';
+        applyLight(true);
+      } else if (cmd.mode === 'beat') {
+        currentMode = 'beat';
+      } else if (cmd.mode === 'shape') {
+        currentMode = 'shape';
+        activeSeats = new Set(cmd.seats || []);
+        applyLight(activeSeats.has(seatKey(myRow, mySeat)));
+      }
+    }
+
+    let client = null;
+    function sendCheckin(type = 'checkin') {
+      if (!client || !client.connected) return;
+      client.publish(CHECKIN_TOPIC, JSON.stringify({
+        type,
+        row: myRow,
+        seat: mySeat,
+        ts: Date.now()
+      }));
+    }
+
+    function sendLeave(r, c) {
+      if (!client || !client.connected) return;
+      client.publish(CHECKIN_TOPIC, JSON.stringify({
+        type: 'leave',
+        row: r,
+        seat: c
+      }));
+    }
+
+    function connectMQTT() {
+      if (client) {
+        if (prevRow !== myRow || prevSeat !== mySeat) {
+          sendLeave(prevRow, prevSeat);
+        }
+        sendCheckin();
+        return;
+      }
+
+      client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+        reconnectPeriod: 2000
+      });
+
+      client.on('connect', () => {
+        badge.textContent = `R${myRow} • C${mySeat} • LIVE`;
+        client.subscribe(CMD_TOPIC);
+        sendCheckin();
+      });
+
+      client.on('message', (_topic, payload) => {
+        try {
+          const cmd = JSON.parse(payload.toString());
+          handleCommand(cmd);
+        } catch (err) {}
+      });
+
+      // Heartbeat every 10s so DJ dashboard knows seat is still online
+      heartbeatTimer = setInterval(() => sendCheckin(), 10000);
+    }
+
+    window.addEventListener('beforeunload', () => {
+      sendLeave(myRow, mySeat);
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+    });
+
+    joinBtn.addEventListener('click', async () => {
+      prevRow = myRow;
+      prevSeat = mySeat;
+      myRow = Number(rowSel.value);
+      mySeat = Number(seatSel.value);
+
+      joinBtn.disabled = true;
+      joinBtn.textContent = 'CONNECTING...';
+
+      if ('wakeLock' in navigator) {
+        try { await navigator.wakeLock.request('screen'); } catch (err) {}
+      }
+
+      await setupTorch();
+      await setupMic();
+      connectMQTT();
+
+      ui.style.display = 'none';
+      badge.textContent = `R${myRow} • C${mySeat} • LIVE`;
+      badge.style.display = 'block';
+      hint.style.display = 'block';
+
+      if (currentMode === 'shape') {
+        applyLight(activeSeats.has(seatKey(myRow, mySeat)));
+      }
+
+      if (!beatLoopStarted) {
+        beatLoopStarted = true;
+        beatLoop();
+      }
+    });
+
+    document.body.addEventListener('click', () => {
+      if (ui.style.display === 'none') {
+        ui.style.display = 'block';
+        joinBtn.disabled = false;
+        joinBtn.textContent = 'UPDATE SEAT & HIDE';
+      }
+    });
+  </script>
+</body>
+</html>
