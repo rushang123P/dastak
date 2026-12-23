@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DASTAK — DJ Lighting Deck</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #07080b;
+      --deck: #101218;
+      --panel: #161922;
+      --border: #252a38;
+      --text: #e8ecf4;
+      --muted: #7c859c;
+      --cyan: #00e5ff;
+      --green: #00e676;
+      --amber: #ffab00;
+      --red: #ff3b5c;
+      --white: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      padding: 12px;
+      user-select: none;
+    }
+    .deck-shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      background: var(--deck);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    /* TOP TRANSPORT BAR */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: linear-gradient(180deg, #1b1f2b, #12151d);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .led-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+    }
+    .led-dot.ok {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    .brand h1 {
+      font-size: 1rem;
+      letter-spacing: 2.5px;
+      font-weight: 800;
+    }
+    .brand span {
+      font-size: 0.7rem;
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.12);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+    }
+    .telemetry {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .readout {
+      background: #07080b;
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: var(--cyan);
+    }
+    .readout strong { color: #fff; }
+    .readout.green { color: var(--green); }
+    .readout.amber { color: var(--amber); }
+
+    /* MASTER BUTTONS */
+    .master-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      padding: 10px 14px;
+      background: #0c0e13;
+      border-bottom: 1px solid var(--border);
+    }
+    .m-btn {
+      padding: 11px 10px;
+      border-radius: 8px;
+      border: 1px solid #2e3446;
+      background: linear-gradient(180deg, #212634, #151822);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: transform 0.06s, box-shadow 0.12s, border-color 0.12s;
+    }
+    .m-btn:active { transform: scale(0.97); }
+    .m-btn.active-white {
+      background: #fff;
+      color: #000;
+      border-color: #fff;
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.55);
+    }
+    .m-btn.active-cyan {
+      background: rgba(0, 229, 255, 0.2);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    }
+    .m-btn.active-red {
+      background: rgba(255, 59, 92, 0.22);
+      border-color: var(--red);
+      color: var(--red);
+      box-shadow: 0 0 14px rgba(255, 59, 92, 0.35);
+    }
+    .m-btn.blackout { border-color: rgba(255, 59, 92, 0.5); color: #ff8a9e; }
+    .m-btn.tap { border-color: rgba(255, 171, 0, 0.5); color: var(--amber); }
+
+    /* MAIN 3-COLUMN WORKSPACE */
+    .workspace {
+      display: grid;
+      grid-template-columns: 200px 1fr 220px;
+      gap: 12px;
+      padding: 12px;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .side-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-title {
+      font-size: 0.68rem;
+      letter-spacing: 1.8px;
+      color: var(--muted);
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    /* FADERS */
+    .fader-box {
+      background: #0d0f15;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .fader-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+    .fader-head strong {
+      font-family: ui-monospace, monospace;
+      color: var(--cyan);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+    label.toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #c7d0e3;
+      cursor: pointer;
+      padding: 6px 8px;
+      background: #0d0f15;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    input[type="checkbox"] { accent-color: var(--green); width: 15px; height: 15px; }
+
+    /* CENTER STAGE MATRIX */
+    .stage-panel {
+      background: #07080b;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.68rem;
+      letter-spacing: 2px;
+      color: var(--muted);
+      padding-bottom: 6px;
+      border-bottom: 1px dashed #2d3345;
+    }
+    .grid-scroll { overflow-x: auto; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(20, minmax(24px, 1fr));
+      gap: 4px;
+      touch-action: none;
+    }
+    .cell {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 4px;
+      background: #141720;
+      border: 1px solid #232838;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.56rem;
+      font-family: ui-monospace, monospace;
+      color: #555e73;
+      cursor: pointer;
+    }
+    .cell.connected { border-color: rgba(0, 230, 118, 0.7); }
+    .cell.connected::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+    .cell.on {
+      background: #ffffff;
+      color: #000;
+      border-color: #fff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+      font-weight: 700;
+    }
+    .legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* TEXT & CUE SLOTS */
+    .text-row {
+      display: flex;
+      gap: 6px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #07080b;
+      color: #fff;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+    }
+    .mini-btn {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #2e3446;
+      background: #1d2230;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #2a3144; }
+    .cue-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* BOTTOM PERFORMANCE PADS */
+    .pads-section {
+      padding: 12px;
+      background: #0b0d12;
+      border-top: 1px solid var(--border);
+    }
+    .pads-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 900px) {
+      .pads-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .pad {
+      padding: 14px 6px;
+      border-radius: 8px;
+      border: 1px solid #2a3040;
+      background: linear-gradient(180deg, #1b1f2c, #11141c);
+      color: #dce3f2;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      text-align: center;
+      text-transform: uppercase;
+      transition: transform 0.05s, box-shadow 0.12s, border-color 0.12s;
+    }
+    .pad:active { transform: scale(0.95); }
+    .pad.shape { border-bottom: 3px solid var(--cyan); }
+    .pad.anim { border-bottom: 3px solid var(--amber); }
+    .pad.util { border-bottom: 3px solid var(--red); }
+    .pad.playing {
+      background: rgba(255, 171, 0, 0.22);
+      border-color: var(--amber);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 171, 0, 0.45);
+    }
+    .pad.selected {
+      background: rgba(0, 229, 255, 0.18);
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.4);
+    }
+    .shortcuts {
+      margin-top: 8px;
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-align: center;
+      font-family: ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-shell">
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="led-dot" id="connDot"></div>
+        <h1>DASTAK DECK</h1>
+        <span>DMX-WEB 10×20</span>
+      </div>
+      <div class="telemetry">
+        <div class="readout green" id="liveCount">0 / 200 LIVE</div>
+        <div class="readout amber">BPM: <strong id="bpmVal">128</strong></div>
+        <div class="readout">MODE: <strong id="modeLabel">STANDBY</strong></div>
+      </div>
+    </div>
+
+    <!-- MASTER STRIP -->
+    <div class="master-strip">
+      <button class="m-btn" id="btnAllOn" onclick="sendAll('on')">All On [A]</button>
+      <button class="m-btn" id="btnBeat" onclick="sendAll('beat')">Beat Flicker [B]</button>
+      <button class="m-btn" id="btnStrobe" onclick="runStrobe()">Strobe</button>
+      <button class="m-btn" onclick="sendShape()">Send Grid</button>
+      <button class="m-btn tap" onclick="tapTempo()">Tap BPM</button>
+      <button class="m-btn blackout" id="btnBlackout" onclick="sendAll('off')">Blackout [Space]</button>
+    </div>
+
+    <!-- 3-COLUMN WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT: FADERS & MIXER -->
+      <div class="side-panel">
+        <div class="panel-title">Mixer &amp; Faders</div>
+        <div class="fader-box">
+          <div class="fader-head"><span>Beat Sens</span><strong id="sensVal">135</strong></div>
+          <input type="range" id="sens" min="40" max="220" value="135" />
+        </div>
+        <div class="fader-box">
+          <div class="fader-head"><span>Anim Speed</span><strong id="speedVal">180 ms</strong></div>
+          <input type="range" id="speed" min="80" max="600" step="20" value="180" />
+        </div>
+        <label class="toggle-row">
+          <span>Auto-Send Draw</span>
+          <input type="checkbox" id="autoSend" />
+        </label>
+        <label class="toggle-row">
+          <span>Live Seats Only</span>
+          <input type="checkbox" id="liveOnly" />
+        </label>
+      </div>
+
+      <!-- CENTER: STAGE MATRIX -->
+      <div class="stage-panel">
+        <div class="stage-header">
+          <span>◀ LEFT WING (C1)</span>
+          <span>STAGE / DJ BOOTH</span>
+          <span>RIGHT WING (C20) ▶</span>
+        </div>
+        <div class="grid-scroll">
+          <div class="grid" id="grid"></div>
+        </div>
+        <div class="legend">
+          <span>● Green dot = phone checked in</span>
+          <span>■ White pad = light ON</span>
+          <span>Click &amp; drag to paint</span>
+        </div>
+      </div>
+
+      <!-- RIGHT: TEXT & CUE SLOTS -->
+      <div class="side-panel">
+        <div class="panel-title">Text Deck</div>
+        <div class="text-row">
+          <input type="text" id="textInput" maxlength="4" placeholder="HI / DJ" />
+          <button class="mini-btn" onclick="renderText()">SEND</button>
+        </div>
+
+        <div class="panel-title" style="margin-top:4px;">Cue Slots</div>
+        <div class="cue-grid">
+          <button class="mini-btn" onclick="saveSlot(1)">SAVE 1</button>
+          <button class="mini-btn" onclick="loadSlot(1)">CUE 1</button>
+          <button class="mini-btn" onclick="saveSlot(2)">SAVE 2</button>
+          <button class="mini-btn" onclick="loadSlot(2)">CUE 2</button>
+          <button class="mini-btn" onclick="saveSlot(3)">SAVE 3</button>
+          <button class="mini-btn" onclick="loadSlot(3)">CUE 3</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM PERFORMANCE PADS -->
+    <div class="pads-section">
+      <div class="panel-title">Performance Pads — Shapes (Cyan) • Live FX (Amber) • Utilities (Red)</div>
+      <div class="pads-grid">
+        <button class="pad shape" data-pad="heart" onclick="presetHeart()">Heart [1]</button>
+        <button class="pad shape" data-pad="v" onclick="presetV()">V-Shape [2]</button>
+        <button class="pad shape" data-pad="x" onclick="presetX()">X-Cross [3]</button>
+        <button class="pad shape" data-pad="border" onclick="presetBorder()">Border</button>
+        <button class="pad shape" data-pad="checker" onclick="presetChecker()">Checker</button>
+        <button class="pad shape" data-pad="diamond" onclick="presetDiamond()">Diamond</button>
+        <button class="pad shape" data-pad="star" onclick="presetStar()">Star</button>
+        <button class="pad shape" data-pad="smile" onclick="presetSmile()">Smile</button>
+
+        <button class="pad anim" data-pad="wavelr" onclick="runWaveLR()">Wave L→R [4]</button>
+        <button class="pad anim" data-pad="wavetb" onclick="runWaveTB()">Wave T→B</button>
+        <button class="pad anim" data-pad="center" onclick="runCenterOut()">Center-Out [5]</button>
+        <button class="pad anim" data-pad="spiral" onclick="runSpiral()">Spiral</button>
+        <button class="pad anim" data-pad="sparkle" onclick="runSparkle()">Sparkle [6]</button>
+        <button class="pad anim" data-pad="strobe" onclick="runStrobe()">Strobe</button>
+        <button class="pad util" onclick="invertGrid()">Invert</button>
+        <button class="pad util" onclick="clearGrid()">Clear</button>
+      </div>
+      <div class="shortcuts">Shortcuts: [Space] Blackout • [A] All On • [B] Beat Flicker • [1–6] Launch Pads</div>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 10;
+    const COLS = 20;
+    const CMD_TOPIC = 'dastak/caet-dediapada-2027/lights';
+    const CHECKIN_TOPIC = 'dastak/caet-dediapada-2027/checkin';
+    const STALE_MS = 25000;
+
+    const gridEl = document.getElementById('grid');
+    const connDot = document.getElementById('connDot');
+    const liveCountEl = document.getElementById('liveCount');
+    const modeLabel = document.getElementById('modeLabel');
+    const bpmVal = document.getElementById('bpmVal');
+    const sensEl = document.getElementById('sens');
+    const sensVal = document.getElementById('sensVal');
+    const speedEl = document.getElementById('speed');
+    const speedVal = document.getElementById('speedVal');
+    const autoSendEl = document.getElementById('autoSend');
+    const liveOnlyEl = document.getElementById('liveOnly');
+
+    const cells = new Map();
+    const active = new Set();
+    const connectedSeats = new Map();
+    let animTimer = null;
+    let isDragging = false;
+    let dragPaintState = true;
+    let tapTimes = [];
+
+    function key(r, c) { return `${r}-${c}`; }
+
+    function setMasterHighlight(id, cls) {
+      document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active-white', 'active-cyan', 'active-red'));
+      if (id && cls) document.getElementById(id)?.classList.add(cls);
+    }
+
+    function setPadHighlight(padName, cls) {
+      document.querySelectorAll('.pad').forEach(p => p.classList.remove('selected', 'playing'));
+      if (padName && cls) {
+        const el = document.querySelector(`.pad[data-pad="${padName}"]`);
+        if (el) el.classList.add(cls);
+      }
+    }
+
+    function toggleCell(k, forceState) {
+      const turnOn = typeof forceState === 'boolean' ? forceState : !active.has(k);
+      if (turnOn) active.add(k);
+      else active.delete(k);
+      const div = cells.get(k);
+      if (div) div.classList.toggle('on', turnOn && (!liveOnlyEl.checked || connectedSeats.has(k)));
+      if (autoSendEl.checked) sendShape();
+    }
+
+    for (let r = 1; r <= ROWS; r++) {
+      for (let c = 1; c <= COLS; c++) {
+        const k = key(r, c);
+        const div = document.createElement('div');
+        div.className = 'cell';
+        div.textContent = c;
+        div.title = `Row ${r}, Chair ${c}`;
+        div.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          isDragging = true;
+          dragPaintState = !active.has(k);
+          toggleCell(k, dragPaintState);
+        });
+        div.addEventListener('pointerenter', () => {
+          if (isDragging) toggleCell(k, dragPaintState);
+        });
+        gridEl.appendChild(div);
+        cells.set(k, div);
+      }
+    }
+
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    function renderGrid() {
+      const onlyLive = liveOnlyEl.checked;
+      cells.forEach((div, k) => {
+        const isConn = connectedSeats.has(k);
+        div.classList.toggle('connected', isConn);
+        div.classList.toggle('on', active.has(k) && (!onlyLive || isConn));
+      });
+      liveCountEl.textContent = `${connectedSeats.size} / ${ROWS * COLS} LIVE`;
+    }
+
+    liveOnlyEl.addEventListener('change', renderGrid);
+
+    setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      connectedSeats.forEach((lastSeen, k) => {
+        if (now - lastSeen > STALE_MS) {
+          connectedSeats.delete(k);
+          changed = true;
+        }
+      });
+      if (changed) renderGrid();
+    }, 5000);
+
+    function stopAnim() {
+      if (animTimer) { clearInterval(animTimer); animTimer = null; }
+    }
+
+    function clearGrid() {
+      stopAnim();
+      active.clear();
+      renderGrid();
+      setPadHighlight(null, null);
+      modeLabel.textContent = 'CLEARED';
+      if (autoSendEl.checked) sendShape();
+    }
+
+    function invertGrid() {
+      stopAnim();
+      for (let r = 1; r <= ROWS; r++) {
+        for (let c = 1; c <= COLS; c++) {
+          const k = key(r, c);
+          if (active.has(k)) active.delete(k);
+          else active.add(k);
+        }
+      }
+      renderGrid();
+      sendShape();
+      modeLabel.textContent = 'INVERT';
+    }
+
+    const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', { reconnectPeriod: 2000 });
+    client.on('connect', () => { connDot.classList.add('ok'); client.subscribe(CHECKIN_TOPIC); });
+    client.on('close', () => { connDot.classList.remove('ok'); });
+    client.on('message', (_topic, payload) => {
+      try {
+        const msg = JSON.parse(payload.toString());
+        if (!msg.row || !msg.seat) return;
+        const k = key(msg.row, msg.seat);
+        if (msg.type === 'leave') connectedSeats.delete(k);
+        else connectedSeats.set(k, Date.now());
+        renderGrid();
+      } catch (err) {}
+    });
+
+    function publish(payload) {
+      if (!client.connected) return;
+      client.publish(CMD_TOPIC, JSON.stringify({ ...payload, threshold: Number(sensEl.value) }));
+    }
+
+    sensEl.addEventListener('input', () => { sensVal.textContent = sensEl.value; });
+    speedEl.addEventListener('input', () => { speedVal.textContent = `${speedEl.value} ms`; });
+    function getSpeed() { return Number(speedEl.value) || 180; }
+
+    function tapTempo() {
+      const now = performance.now();
+      if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes = [];
+      tapTimes.push(now);
+      if (tapTimes.length >= 2) {
+        const diffs = [];
+        for (let i = 1; i < tapTimes.length; i++) diffs.push(tapTimes[i] - tapTimes[i - 1]);
+        const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+        const bpm = Math.round(60000 / avgMs);
+        bpmVal.textContent = Math.max(40, Math.min(240, bpm));
+        const clamped = Math.max(80, Math.min(600, Math.round(avgMs / 2 / 20) * 20));
+        speedEl.value = clamped;
+        speedVal.textContent = `${clamped} ms`;
+      }
+    }
+
+    function sendAll(mode) {
+      stopAnim();
+      setPadHighlight(null, null);
+      if (mode === 'on') {
+        active.clear();
+        for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) active.add(key(r, c));
+        renderGrid();
+        setMasterHighlight('btnAllOn', 'active-white');
+        modeLabel.textContent = 'ALL ON';
+      } else if (mode === 'off') {
+        active.clear();
+        renderGrid();
+        setMasterHighlight('btnBlackout', 'active-red');
+        modeLabel.textContent = 'BLACKOUT';
+      } else if (mode === 'beat') {
+        setMasterHighlight('btnBeat', 'active-cyan');
+        modeLabel.textContent = 'BEAT SYNC';
+      }
+      publish({ mode });
+    }
+
+    function sendShape() {
+      publish({ mode: 'shape', seats: Array.from(active) });
+      modeLabel.textContent = 'CUSTOM GRID';
+    }
+
+    function applyPattern(coords, name, padId) {
+      stopAnim();
+      active.clear();
+      coords.forEach(([r, c]) => {
+        if (r >= 1 && r <= ROWS && c >= 1 && c <= COLS) active.add(key(r, c));
+      });
+      renderGrid();
+      setMasterHighlight(null, null);
+      setPadHighlight(padId, 'selected');
+      modeLabel.textContent = name;
+      sendShape();
+    }
+
+    function presetHeart() {
+      applyPattern([
+        [2,7],[2,8],[2,13],[2,14],[3,6],[3,9],[3,12],[3,15],[4,5],[4,10],[4,11],[4,16],
+        [5,5],[5,16],[6,6],[6,15],[7,7],[7,14],[8,8],[8,13],[9,9],[9,12],[10,10],[10,11]
+      ], 'HEART', 'heart');
+    }
+    function presetV() {
+      const p = []; for (let r = 1; r <= ROWS; r++) p.push([r, 11 - r], [r, 10 + r]);
+      applyPattern(p, 'V-SHAPE', 'v');
+    }
+    function presetX() {
+      const p = []; for (let r = 1; r <= ROWS; r++) p.push([r, r], [r, COLS + 1 - r], [r, r + 10], [r, 11 - r]);
+      applyPattern(p, 'X-CROSS', 'x');
+    }
+    function presetBorder() {
+      const p = [];
+      for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++)
+        if (r === 1 || r === ROWS || c === 1 || c === COLS) p.push([r, c]);
+      applyPattern(p, 'BORDER', 'border');
+    }
+    function presetChecker() {
+      const p = [];
+      for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++)
+        if ((r + c) % 2 === 0) p.push([r, c]);
+      applyPattern(p, 'CHECKER', 'checker');
+    }
+    function presetDiamond() {
+      applyPattern([
+        [1,10],[1,11],[2,9],[2,12],[3,8],[3,13],[4,7],[4,14],[5,6],[5,15],
+        [6,6],[6,15],[7,7],[7,14],[8,8],[8,13],[9,9],[9,12],[10,10],[10,11]
+      ], 'DIAMOND', 'diamond');
+    }
+    function presetStar() {
+      applyPattern([
+        [1,10],[1,11],[2,9],[2,12],[3,9],[3,12],
+        [4,5],[4,6],[4,7],[4,8],[4,13],[4,14],[4,15],[4,16],
+        [5,6],[5,15],[6,7],[6,14],[7,7],[7,14],
+        [8,6],[8,10],[8,11],[8,15],[9,5],[9,9],[9,12],[9,16]
+      ], 'STAR', 'star');
+    }
+    function presetSmile() {
+      applyPattern([
+        [2,6],[2,7],[2,14],[2,15],[3,6],[3,7],[3,14],[3,15],
+        [6,6],[6,15],[7,7],[7,14],[8,8],[8,9],[8,10],[8,11],[8,12],[8,13]
+      ], 'SMILE', 'smile');
+    }
+
+    function runWaveLR() {
+      stopAnim(); setMasterHighlight(null, null); setPadHighlight('wavelr', 'playing'); modeLabel.textContent = 'WAVE L→R';
+      let col = 1;
+      animTimer = setInterval(() => {
+        active.clear();
+        for (let r = 1; r <= ROWS; r++) { active.add(key(r, col)); if (col + 1 <= COLS) active.add(key(r, col + 1)); }
+        renderGrid(); sendShape();
+        col = col >= COLS ? 1 : col + 1;
+      }, getSpeed());
+    }
+    function runWaveTB() {
+      stopAnim(); setMasterHighlight(null, null); setPadHighlight('wavetb', 'playing'); modeLabel.textContent = 'WAVE T→B';
+      let row = 1;
+      animTimer = setInterval(() => {
+        active.clear();
+        for (let c = 1; c <= COLS; c++) active.add(key(row, c));
+        renderGrid(); sendShape();
+        row = row >= ROWS ? 1 : row + 1;
+      }, getSpeed());
+    }
+    function runCenterOut() {
+      stopAnim(); setMasterHighlight(null, null); setPadHighlight('center', 'playing'); modeLabel.textContent = 'CENTER-OUT';
+      let step = 0;
+      animTimer = setInterval(() => {
+        active.clear();
+        const left = 10 - step, right = 11 + step;
+        for (let r = 1; r <= ROWS; r++) { if (left >= 1) active.add(key(r, left)); if (right <= COLS) active.add(key(r, right)); }
+        renderGrid(); sendShape();
+        step = step >= 9 ? 0 : step + 1;
+      }, getSpeed());
+    }
+    function runSpiral() {
+      stopAnim(); setMasterHighlight(null, null); setPadHighlight('spiral', 'playing'); modeLabel.textContent = 'SPIRAL';
+      const order = [];
+      let top = 1, bottom = ROWS, left = 1, right = COLS;
+      while (top <= bottom && left <= right) {
+        for (let c = left; c <= right; c++) order.push([top, c]); top++;
+        for (let r = top; r <= bottom; r++) order.push([r, right]); right--;
+        if (top <= bottom) { for (let c = right; c >= left; c--) order.push([bottom, c]); bottom--; }
+        if (left <= right) { for (let r = bottom; r >= top; r--) order.push([r, left]); left++; }
+      }
+      let idx = 0;
+      animTimer = setInterval(() => {
+        active.clear();
+        for (let i = 0; i < 6; i++) { const [r, c] = order[(idx + i) % order.length]; active.add(key(r, c)); }
+        renderGrid(); sendShape();
+        idx = (idx + 3) % order.length;
+      }, Math.max(80, getSpeed() - 60));
+    }
+    function runSparkle() {
+      stopAnim(); setMasterHighlight(null, null); setPadHighlight('sparkle', 'playing'); modeLabel.textContent = 'SPARKLE';
+      animTimer = setInterval(() => {
+        active.clear();
+        for (let i = 0; i < 32; i++) active.add(key(1 + Math.floor(Math.random() * ROWS), 1 + Math.floor(Math.random() * COLS)));
+        renderGrid(); sendShape();
+      }, getSpeed());
+    }
+    function runStrobe() {
+      stopAnim(); setMasterHighlight('btnStrobe', 'active-red'); setPadHighlight('strobe', 'playing'); modeLabel.textContent = 'STROBE';
+      let on = false;
+      animTimer = setInterval(() => {
+        on = !on;
+        publish({ mode: on ? 'on' : 'off' });
+        active.clear();
+        if (on) for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) active.add(key(r, c));
+        renderGrid();
+      }, Math.max(90, getSpeed()));
+    }
+
+    function renderText() {
+      const txt = (document.getElementById('textInput').value || '').trim().toUpperCase();
+      if (!txt) return;
+      stopAnim(); setPadHighlight(null, null);
+      const canvas = document.createElement('canvas');
+      canvas.width = COLS; canvas.height = ROWS;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, COLS, ROWS);
+      ctx.fillStyle = '#fff';
+      ctx.font = txt.length <= 2 ? 'bold 9px monospace' : 'bold 7px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, COLS / 2, ROWS / 2 + 0.5);
+      const data = ctx.getImageData(0, 0, COLS, ROWS).data;
+      active.clear();
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (data[(r * COLS + c) * 4] > 110) active.add(key(r + 1, c + 1));
+      renderGrid(); sendShape(); modeLabel.textContent = `TEXT: ${txt}`;
+    }
+
+    function saveSlot(n) { localStorage.setItem(`dastak_slot_${n}`, JSON.stringify(Array.from(active))); modeLabel.textContent = `SAVED CUE ${n}`; }
+    function loadSlot(n) {
+      const raw = localStorage.getItem(`dastak_slot_${n}`);
+      if (!raw) return;
+      stopAnim(); active.clear();
+      JSON.parse(raw).forEach(k => active.add(k));
+      renderGrid(); sendShape(); modeLabel.textContent = `CUE ${n}`;
+    }
+
+    // KEYBOARD SHORTCUTS
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      if (e.code === 'Space') { e.preventDefault(); sendAll('off'); }
+      else if (e.key.toLowerCase() === 'a') sendAll('on');
+      else if (e.key.toLowerCase() === 'b') sendAll('beat');
+      else if (e.key === '1') presetHeart();
+      else if (e.key === '2') presetV();
+      else if (e.key === '3') presetX();
+      else if (e.key === '4') runWaveLR();
+      else if (e.key === '5') runCenterOut();
+      else if (e.key === '6') runSparkle();
+    });
+  </script>
+</body>
+</html>
